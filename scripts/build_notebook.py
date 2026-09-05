@@ -21,9 +21,9 @@ def build(profile="smoke"):
          "os.environ['MUJOCO_GL'] = 'osmesa'\nos.environ['OMP_NUM_THREADS'] = '1'\n"
          "subprocess.run(['apt-get', 'update', '-qq'], check=True)\n"
          "subprocess.run(['apt-get', 'install', '-y', '-qq', 'libosmesa6', 'libgl1', 'git'], check=True)\n"
-         "ROOT = Path('/kaggle/working/g1-repo')\nROOT.mkdir(parents=True, exist_ok=True)\n")
+         "ROOT = Path('/tmp/g1-repo')\nROOT.mkdir(parents=True, exist_ok=True)\n")
     files = {name: (ROOT / name).read_text(encoding="utf-8") for name in
-             ("experiment.py", "g1_env.py", "requirements.txt", "model-lock.json",
+             ("experiment.py", "g1_env.py", "render_rollout.py", "requirements.txt", "model-lock.json",
               "scripts/fetch_model.py", "configs/smoke.json", "configs/walk.json")}
     cell("code", "# Generated from repository sources; regenerate using scripts/build_notebook.py.\n"
          f"FILES = {files!r}\n"

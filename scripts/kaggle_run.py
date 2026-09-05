@@ -1,6 +1,7 @@
 """Prepare, submit, check, or download a private Kaggle experiment."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -42,8 +43,9 @@ def main():
     elif args.action == "status":
         command = [cli, "kernels", "status", kernel]
     else:
-        command = [cli, "kernels", "output", kernel, "-p", str(ROOT / "runs/kaggle")]
-    subprocess.run(command, check=True)
+        command = [cli, "kernels", "output", kernel, "-p", str(ROOT / "runs/kaggle"),
+                   "--file-pattern", r"^(g1-results/|g1-demo\.zip$)", "--page-size", "200"]
+    subprocess.run(command, check=True, env={**os.environ, "PYTHONUTF8": "1"})
 
 
 if __name__ == "__main__":

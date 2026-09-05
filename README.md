@@ -34,7 +34,7 @@ python scripts/fetch_model.py
 python experiment.py --config configs/smoke.json --output runs/smoke
 ```
 
-On headless Linux, install `libosmesa6` and `libgl1`; the script selects `MUJOCO_GL=osmesa` before imports. You can instead set `MUJOCO_GL=egl` on a machine with working EGL drivers. Windows uses MuJoCo's default OpenGL backend.
+On headless Linux, install `libosmesa6` and `libgl1`; the script selects `MUJOCO_GL=osmesa` before imports. Rendering replays captured simulation states in a separate process without PyTorch, avoiding OSMesa/PyTorch library conflicts. You can instead set `MUJOCO_GL=egl` on a machine with working EGL drivers. Windows uses MuJoCo's default OpenGL backend.
 
 ```bash
 python experiment.py --config configs/walk.json --output runs/walk
@@ -68,6 +68,7 @@ This is a simulation experiment with a fixed speed and terrain. It does not incl
 | File | Contents |
 | --- | --- |
 | `policy_demo.mp4`, `random_baseline.mp4` | Policy and random-action rollouts; reset after falls/time limits |
+| `policy_demo.npz`, `random_baseline.npz` | Captured states used to render the videos |
 | `model.zip`, `vecnormalize.pkl` | Policy and matching normalization state; keep together |
 | `metrics.json` | Held-out returns, lengths, forward distance and runtime |
 | `learning_curve.png`, `logs/progress.csv` | Training rewards and PPO diagnostics |
@@ -86,3 +87,9 @@ python scripts/build_notebook.py
 ```
 
 Regenerate the notebook after editing source or configs. Models and downloaded outputs are ignored by Git. Robot files retain the upstream BSD-3-Clause license in the fetched `unitree_g1/LICENSE` file.
+
+To render saved states again without retraining:
+
+```bash
+python render_rollout.py --states runs/smoke/policy_demo.npz --output runs/smoke/policy_demo.mp4
+```

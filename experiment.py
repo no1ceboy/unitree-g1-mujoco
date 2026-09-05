@@ -17,7 +17,6 @@ if platform.system() == "Linux":
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import gymnasium as gym
-import imageio.v2 as imageio
 import numpy as np
 import torch
 from stable_baselines3 import PPO
@@ -73,8 +72,8 @@ def evaluate(model, stats_path, config):
 
 
 def record(model, stats_path, config, output, random_policy=False):
-    """Stream frames to MP4; reset on falls to keep the requested video length."""
-    env = gym.make(config["env_id"], render_mode="rgb_array", width=640, height=480)
+    """Capture states, then render in a process that does not import PyTorch."""
+    env = gym.make(config["env_id"])
     normalizer = None
     if not random_policy:
         normalizer = VecNormalize.load(str(stats_path), make_vec_env(config["env_id"], n_envs=1))
@@ -84,22 +83,27 @@ def record(model, stats_path, config, output, random_policy=False):
     obs, _ = env.reset(seed=seed)
     env.action_space.seed(seed)
     resets = 0
+    states = {"qpos": [], "qvel": [], "ctrl": []}
     try:
-        with imageio.get_writer(str(output), fps=env.metadata["render_fps"], codec="libx264") as writer:
-            for _ in range(config["video_steps"]):
-                writer.append_data(env.render())
-                if random_policy:
-                    action = env.action_space.sample()
-                else:
-                    action, _ = model.predict(normalizer.normalize_obs(obs), deterministic=True)
-                obs, _, terminated, truncated, _ = env.step(action)
-                if terminated or truncated:
-                    resets += 1
-                    obs, _ = env.reset(seed=seed + resets)
+        for _ in range(config["video_steps"]):
+            for name in states:
+                states[name].append(getattr(env.unwrapped.data, name).copy())
+            if random_policy:
+                action = env.action_space.sample()
+            else:
+                action, _ = model.predict(normalizer.normalize_obs(obs), deterministic=True)
+            obs, _, terminated, truncated, _ = env.step(action)
+            if terminated or truncated:
+                resets += 1
+                obs, _ = env.reset(seed=seed + resets)
     finally:
         env.close()
         if normalizer is not None:
             normalizer.close()
+    state_path = Path(output).with_suffix(".npz")
+    np.savez_compressed(state_path, **states)
+    subprocess.run([os.sys.executable, str(Path(__file__).with_name("render_rollout.py")),
+                    "--states", str(state_path), "--output", str(output)], check=True)
     return {"frames": config["video_steps"], "episode_resets": resets,
             "fps": env.metadata["render_fps"], "first_seed": seed}
 
