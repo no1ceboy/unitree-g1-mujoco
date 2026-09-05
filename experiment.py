@@ -183,13 +183,14 @@ def train(config, output, resume=None):
     plot_learning(output)
     videos = {}
     for name, random_policy in (("random_baseline", True), ("policy_demo", False)):
+        print(f"Rendering {name}.mp4 ...", flush=True)
         videos[name] = record(model, output / "vecnormalize.pkl", config,
                               output / f"{name}.mp4", random_policy=random_policy)
     write_json(output / "videos.json", videos)
     (output / "demo.html").write_text('''<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Humanoid MuJoCo experiment</title><style>body{font:17px system-ui;max-width:960px;
+<title>Unitree G1 MuJoCo experiment</title><style>body{font:17px system-ui;max-width:960px;
 margin:40px auto;background:#101622;color:#eee}video,img{width:100%;border-radius:12px}
-a{color:#82cfff}</style><h1>Humanoid MuJoCo experiment</h1>
+a{color:#82cfff}</style><h1>Unitree G1 MuJoCo experiment</h1>
 <p>Videos reset after falls or episode time limits. A short smoke run does not demonstrate learned walking.</p>
 <h2>Random baseline</h2><video controls loop src="random_baseline.mp4"></video>
 <h2>PPO policy</h2><video controls loop src="policy_demo.mp4"></video>
