@@ -1,0 +1,17 @@
+{
+  "env_id": "g1_env:UnitreeG1Walk-v0",
+  "seed": 42,
+  "total_timesteps": 4096,
+  "n_envs": 2,
+  "n_steps": 256,
+  "batch_size": 128,
+  "n_epochs": 2,
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "net_arch": [256, 256],
+  "checkpoint_freq": 2048,
+  "eval_episodes": 3,
+  "video_steps": 600,
+  "device": "cpu"
+}

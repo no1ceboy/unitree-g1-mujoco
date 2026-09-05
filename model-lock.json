@@ -1,0 +1,6 @@
+{
+  "repository": "https://github.com/google-deepmind/mujoco_menagerie.git",
+  "revision": "8161bba264d7fa7c99ca301e91e7fb44737676ad",
+  "model": "unitree_g1/scene.xml",
+  "license": "BSD-3-Clause (see vendor/mujoco_menagerie/unitree_g1/LICENSE)"
+}

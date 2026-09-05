@@ -1,0 +1,6 @@
+gymnasium[mujoco]==1.2.3
+stable-baselines3==2.7.1
+mujoco==3.3.7
+imageio[ffmpeg]==2.37.2
+matplotlib>=3.8,<4
+

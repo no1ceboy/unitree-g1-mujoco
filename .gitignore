@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+runs/
+dist/
+.kaggle/
+kaggle.json
+access_token
+kernel-metadata.json
+vendor/
