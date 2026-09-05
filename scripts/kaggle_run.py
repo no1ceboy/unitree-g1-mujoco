@@ -44,7 +44,7 @@ def main():
         command = [cli, "kernels", "status", kernel]
     else:
         command = [cli, "kernels", "output", kernel, "-p", str(ROOT / "runs/kaggle"),
-                   "--file-pattern", r"^(g1-results/|g1-demo\.zip$)", "--page-size", "200"]
+                   "--file-pattern", r"^(g1-results/|g1-demo\.zip$)", "--page-size", "200", "--force"]
     subprocess.run(command, check=True, env={**os.environ, "PYTHONUTF8": "1"})
 
 

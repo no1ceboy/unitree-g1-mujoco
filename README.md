@@ -4,6 +4,8 @@ A small repository for experimenting with **Unitree G1 locomotion**, training PP
 
 The robot is the **29-joint G1** from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_g1), pinned in `model-lock.json`. This is a custom learning baseline, not a pretrained walking controller. A smoke run validates the pipeline and usually shows standing or falling. Even the longer profile needs evaluation and tuning before claiming a walking gait.
 
+**Verified on Kaggle:** [notebook version 2](https://www.kaggle.com/code/no1ceboy/unitree-g1-mujoco-experiment?scriptVersionId=0) completed on 2026-09-05 using Python 3.12.13 and CPU PyTorch 2.10.0. The 4,096-step smoke run produced two 12-second MP4s and the complete `g1-demo.zip` bundle. Three evaluation episodes each lasted 1,000 steps, with mean forward distance 0.00136 m: the policy remains standing, rather than walking. End-to-end notebook execution took about 10 minutes, dominated by software rendering. Local environment tests, checkpoint continuation, notebook validation and downloaded archive/video checks also passed.
+
 ## Run on Kaggle
 
 1. Upload [`notebooks/unitree_g1_kaggle.ipynb`](notebooks/unitree_g1_kaggle.ipynb) into a new Kaggle notebook.
