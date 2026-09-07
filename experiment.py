@@ -182,7 +182,9 @@ def train(config, output, resume=None):
     metrics.update({"training_seconds": training_seconds, "total_timesteps": model.num_timesteps,
                     "new_timesteps": model.num_timesteps - initial_steps,
                     "environment": config["env_id"],
-                    "note": "A smoke run checks the pipeline; it is not a trained walking demonstration."})
+                    "note": ("A smoke run checks the pipeline; it is not a trained walking demonstration."
+                             if config["total_timesteps"] < 100000 else
+                             "Long locomotion run; inspect video and per-seed metrics before treating this as a stable gait." )})
     write_json(output / "metrics.json", metrics)
     plot_learning(output)
     videos = {}
