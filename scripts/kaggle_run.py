@@ -26,7 +26,7 @@ def main():
         subprocess.run([sys.executable, str(ROOT / "scripts/build_notebook.py"), "--profile", args.profile], check=True)
         stage.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "notebooks/unitree_g1_kaggle.ipynb", stage)
-        metadata = {"id": kernel, "title": "Unitree G1 MuJoCo Experiment", "code_file": "unitree_g1_kaggle.ipynb",
+        metadata = {"id": kernel, "title": args.slug.replace("-", " ").title(), "code_file": "unitree_g1_kaggle.ipynb",
                     "language": "python", "kernel_type": "notebook", "is_private": True,
                     "enable_gpu": False, "enable_internet": True, "dataset_sources": [],
                     "competition_sources": [], "kernel_sources": []}
