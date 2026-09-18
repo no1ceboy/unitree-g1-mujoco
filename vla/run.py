@@ -4,6 +4,7 @@ import json
 import random
 import time
 import traceback
+import faulthandler
 from pathlib import Path
 
 import imageio.v2 as imageio
@@ -61,8 +62,10 @@ def collect(env, count, output):
 
 
 def train_and_evaluate(env, data, args, output):
+    print("STAGE: importing Hugging Face and LeRobot", flush=True)
     from huggingface_hub import model_info, snapshot_download
     from lerobot.configs.types import FeatureType, PolicyFeature
+    from lerobot.configs.policies import PreTrainedConfig
     from lerobot.policies.smolvla.configuration_smolvla import SmolVLAConfig
     from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
     from lerobot.utils.constants import OBS_STATE, OBS_LANGUAGE_TOKENS, OBS_LANGUAGE_ATTENTION_MASK
@@ -70,9 +73,14 @@ def train_and_evaluate(env, data, args, output):
     if not torch.cuda.is_available():
         raise RuntimeError("GPU is required for this training run")
     model_id = "lerobot/smolvla_base"
+    print("STAGE: resolving pretrained checkpoint", flush=True)
     revision = model_info(model_id).sha
     checkpoint = snapshot_download(model_id, revision=revision, allow_patterns=["*.json", "*.safetensors"])
-    config = SmolVLAConfig.from_pretrained(checkpoint)
+    print("STAGE: constructing policy and loading weights", flush=True)
+    # Dispatch through the registered base config so the checkpoint's `type` field is decoded.
+    config = PreTrainedConfig.from_pretrained(checkpoint)
+    if not isinstance(config, SmolVLAConfig):
+        raise TypeError(f"Expected a SmolVLA checkpoint, got {type(config).__name__}")
     config.input_features = {OBS_STATE: PolicyFeature(type=FeatureType.STATE, shape=(32,)),
                              "observation.images.ego": PolicyFeature(type=FeatureType.VISUAL, shape=(3, 224, 224))}
     config.output_features = {"action": PolicyFeature(type=FeatureType.ACTION, shape=(3,))}
@@ -80,9 +88,14 @@ def train_and_evaluate(env, data, args, output):
     config.chunk_size = 8
     config.n_action_steps = 1
     config.num_steps = 10
-    config.resize_imgs_with_padding = (224, 224)
+    # SmolVLM uses 16-pixel patches and 4x spatial merging: patch grid must divide by four.
+    # Keep the collected 224px images, but resize model inputs to a supported 256px grid.
+    config.resize_imgs_with_padding = (256, 256)
     config.load_vlm_weights = False  # The complete SmolVLA checkpoint supplies pretrained VLM weights.
-    policy = SmolVLAPolicy.from_pretrained(checkpoint, config=config).cuda()
+    # The checkpoint includes BF16 tensors. GradScaler needs FP32 master weights
+    # when training under FP16 autocast on Kaggle's T4 GPUs.
+    policy = SmolVLAPolicy.from_pretrained(checkpoint, config=config).cuda().float()
+    print("STAGE: policy loaded", flush=True)
     tokenizer = policy.model.vlm_with_expert.processor.tokenizer
     prompts = [f"Walk to the {color} marker and stop." for color in COLORS]
     tokens = tokenizer(prompts, padding="max_length", max_length=48, truncation=True, return_tensors="pt")
@@ -91,7 +104,7 @@ def train_and_evaluate(env, data, args, output):
     np.savez(output / "normalization.npz", mean=mean, std=std, command_scale=COMMAND_SCALE)
     save_json(output / "provenance.json", {"smolvla_id": model_id, "smolvla_revision": revision,
               "unitree_revision": REVISION, "lerobot": "0.4.3", "gpu": torch.cuda.get_device_name(),
-              "args": vars(args), "train_seeds": [0, args.episodes-1], "test_seeds": [10000, 10011],
+              "args": vars(args), "train_seeds": [0, args.episodes-1], "test_seeds": [10000, 10000+args.eval_episodes-1],
               "task": "12-DOF fixed-upper-body G1 visual navigation; velocity-command actions at 5 Hz",
               "action_normalization": "divide physical commands by [.5,.25,.8]; clamp at inference",
               "preprocessing": "RGB [0,1], internal SmolVLA [-1,1]; proprio train mean/std",
@@ -104,7 +117,7 @@ def train_and_evaluate(env, data, args, output):
 
     params = [p for p in policy.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=1e-4)
-    scaler = torch.amp.GradScaler("cuda")
+    scaler = torch.amp.GradScaler("cuda", init_scale=128)
     rng = np.random.default_rng(42)
     history = []
     start = time.monotonic()
@@ -116,6 +129,7 @@ def train_and_evaluate(env, data, args, output):
         config.save_pretrained(output / "policy_config")
         save_json(output / "training.json", history)
 
+    print("STAGE: training", flush=True)
     for step in range(1, args.steps+1):
         policy.train()
         indices = rng.integers(len(data["images"]), size=args.batch_size)
@@ -132,24 +146,36 @@ def train_and_evaluate(env, data, args, output):
         torch.nn.utils.clip_grad_norm_(params, 10)
         scaler.step(optimizer)
         scaler.update()
-        if step == 1 or step % 50 == 0:
-            row = {"step": step, "loss": loss.item(), "elapsed_seconds": time.monotonic()-start}
+        if step == 1 or step % 50 == 0 or step == args.steps:
+            applied_updates = max((int(s["step"].item()) for s in optimizer.state.values() if "step" in s), default=0)
+            row = {"step": step, "optimizer_updates": applied_updates, "loss": loss.item(),
+                   "elapsed_seconds": time.monotonic()-start}
             history.append(row)
             print(row, flush=True)
         if step % 500 == 0:
             checkpoint_save(step)
+    if not optimizer.state:
+        raise RuntimeError("No optimizer update was applied; mixed-precision gradients may have overflowed")
     checkpoint_save(args.steps)
+    saved = torch.load(output / "trained_expert.pt", map_location="cpu", weights_only=True)
+    missing, unexpected = policy.load_state_dict(saved["trainable_state_dict"], strict=False)
+    trainable_names = {name for name, p in policy.named_parameters() if p.requires_grad}
+    if unexpected or trainable_names.intersection(missing):
+        raise RuntimeError("Trainable checkpoint failed reload validation")
+    del saved
+    print("STAGE: trainable checkpoint reload verified", flush=True)
     policy.eval()
+    print("STAGE: evaluation", flush=True)
 
     results = []
     for mode in ("oracle", "smolvla", "smolvla_swapped_language", "smolvla_blank_image"):
         writer = imageio.get_writer(output / f"{mode}_demo.mp4", fps=5)
-        for episode in range(12):
+        for episode in range(args.eval_episodes):
             env.reset(10000+episode)
             initial_distance = env.distance
             latencies = []
             torch.manual_seed(10000+episode)
-            for step in range(70):
+            for step in range(args.eval_horizon):
                 if mode == "oracle":
                     command = env.teacher()
                 else:
@@ -190,19 +216,35 @@ def main():
     parser.add_argument("--episodes", type=int, default=160)
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--data", help="Reuse a saved demonstrations.npz instead of collecting again")
+    parser.add_argument("--eval-episodes", type=int, default=12)
+    parser.add_argument("--eval-horizon", type=int, default=70)
     args = parser.parse_args()
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(42); np.random.seed(42); random.seed(42)
+    faulthandler.enable()
+    faulthandler.dump_traceback_later(300, repeat=True)
     try:
+        print("STAGE: creating simulation", flush=True)
         env = Navigation(render=True)
-        data = collect(env, args.episodes, output)
+        if args.data:
+            print(f"STAGE: loading demonstrations from {args.data}", flush=True)
+            with np.load(args.data, allow_pickle=False) as saved:
+                data = {name: saved[name] for name in saved.files}
+            print(f"Loaded {len(data['images'])} demonstration frames", flush=True)
+        else:
+            data = collect(env, args.episodes, output)
         train_and_evaluate(env, data, args, output)
         save_json(output / "status.json", {"status": "complete"})
     except Exception:
         (output / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         save_json(output / "status.json", {"status": "failed; inspect error.txt"})
         raise
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+        if "env" in locals() and env.renderer is not None:
+            env.renderer.close()
 
 
 if __name__ == "__main__":

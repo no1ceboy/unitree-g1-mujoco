@@ -23,6 +23,16 @@ This is one training seed and a small evaluation set, not a benchmark claim. The
 
 `trained_expert.pt` saves trainable tensors every 500 steps and at completion. Reconstruct with `policy_config/`, the frozen SmolVLA checkpoint at the revision recorded in `provenance.json`, then load `trainable_state_dict` with `strict=False`. Use the saved normalization before inference. This is an inference checkpoint; optimizer state is not saved for exact training continuation.
 
+## Recovery and preflight
+
+The original run was cancelled after collection. Its logs do not establish the cancellation cause. All 160 teacher episodes succeeded without falls, and the recovered archive contains 5,258 frames. These demonstrations are now preserved in the private Kaggle dataset `no1ceboy/g1-navigation-demonstrations` and mounted as input to subsequent runs.
+
+The new preflight exposed four integration errors: a missing `pyserial` dependency in LeRobot's transitive hardware imports, an incorrect config-loading call, a 224px input incompatible with the vision connector's spatial merging, and BF16 checkpoint weights incompatible with this FP16 gradient-scaling path. The notebook now installs the required import dependencies, tests the SmolVLA import, and disables unused TensorFlow/Flax backends. Checkpoint configs are loaded through `PreTrainedConfig` so the registered `type` field is decoded correctly. The original 224px camera images are resized to 256px for the model (16px patches with 4x spatial merging). FP32 master weights are used with FP16 autocast, and the saved trainable checkpoint is reloaded before evaluation. Stage messages and periodic stack traces help locate future stalls.
+
+Run `python scripts/build_vla_notebook.py --preflight-only` to package a two-update diagnostic run with three-step rollouts. Those shortened rollouts test execution only: their success rates are not task-performance results. Without this flag, the notebook completes the preflight and then starts the original full training budget. Outputs are separated into `smolvla-results/preflight/` and `smolvla-results/training/`. A preflight checkpoint is not the trained baseline.
+
+Kaggle version 7 completed the diagnostic: finite training loss, successful checkpoint save/reload, all four evaluation modes, and video export. Its three regular SmolVLA inference calls averaged about 401 ms on a T4; this tiny sample includes startup effects and is not a steady-state benchmark. Version 8 additionally logs actual optimizer updates, starts gradient scaling conservatively, and refuses to continue if all preflight updates were skipped. It runs the full 3,000-update experiment after preflight passes.
+
 ## Submit and retrieve
 
 From the repository root in PowerShell, with Kaggle credentials already configured:
