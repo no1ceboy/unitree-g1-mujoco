@@ -33,6 +33,8 @@ Run `python scripts/build_vla_notebook.py --preflight-only` to package a two-upd
 
 Kaggle version 7 completed the diagnostic: finite training loss, successful checkpoint save/reload, all four evaluation modes, and video export. Its three regular SmolVLA inference calls averaged about 401 ms on a T4; this tiny sample includes startup effects and is not a steady-state benchmark. Version 8 additionally logs actual optimizer updates, starts gradient scaling conservatively, and refuses to continue if all preflight updates were skipped. It runs the full 3,000-update experiment after preflight passes.
 
+The paired instruction and speed analysis is a separate notebook at https://www.kaggle.com/code/no1ceboy/unitree-g1-smolvla-inference-lab. It loads the saved trained checkpoint from the private dataset `no1ceboy/g1-smolvla-trained-artifacts`, then runs a same-scene/same-noise red-versus-blue action comparison and 10/5/3/1 flow-step timing and closed-loop sweeps. Each rollout layout tests both requested colors. Timeline output records both marker distances and commands. During measured observation-to-command delay, the simulated robot continues its previous command; each returned command runs for 0.2 simulated seconds. This approximates real-time lag without a concurrent real-time simulator. The source training run has 12 evaluation layouts; the new sweep uses six paired layouts per requested color to bound GPU time.
+
 ## Submit and retrieve
 
 From the repository root in PowerShell, with Kaggle credentials already configured:
