@@ -299,6 +299,8 @@ def main():
     parser.add_argument("--latency-repeats", type=int, default=12)
     args = parser.parse_args()
     output = Path(args.output); output.mkdir(parents=True, exist_ok=True)
+    error_file = output / "error.txt"
+    error_file.unlink(missing_ok=True)
     torch.set_num_threads(1)
     torch.manual_seed(7); np.random.seed(7)
     try:
@@ -326,8 +328,9 @@ def main():
         rollout_sweep(experiment, list(range(20000,20000+args.rollout_seeds)), output, args.rollout_seconds,
                       video_seeds={20000})
         save_json(output / "status.json", {"status": "complete"})
+        error_file.unlink(missing_ok=True)
     except Exception:
-        (output/"error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        error_file.write_text(traceback.format_exc(), encoding="utf-8")
         save_json(output/"status.json", {"status": "failed; inspect error.txt"})
         raise
     finally:

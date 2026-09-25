@@ -35,6 +35,10 @@ Kaggle version 7 completed the diagnostic: finite training loss, successful chec
 
 The paired instruction and speed analysis is a separate notebook at https://www.kaggle.com/code/no1ceboy/unitree-g1-smolvla-inference-lab. It loads the saved trained checkpoint from the private dataset `no1ceboy/g1-smolvla-trained-artifacts`, then runs a same-scene/same-noise red-versus-blue action comparison and 10/5/3/1 flow-step timing and closed-loop sweeps. Each rollout layout tests both requested colors. Timeline output records both marker distances and commands. During measured observation-to-command delay, the simulated robot continues its previous command; each returned command runs for 0.2 simulated seconds. This approximates real-time lag without a concurrent real-time simulator. The source training run has 12 evaluation layouts; the new sweep uses six paired layouts per requested color to bound GPU time.
 
+The completed inference lab outputs are downloaded under `runs/inference-lab/inference-results/`. Open `README.md` there for a file guide, `speed_behavior_summary.png` for a latency/behavior plot, and `paired_commands.csv` for a spreadsheet-friendly red/blue command comparison. Main finding: with the image, robot state, and flow noise fixed, changing red to blue changed the first predicted command by only 0.0030 L2 on average across 12 scenes. The policy is barely language-sensitive on this test. Median model latency fell from 332 ms at 10 flow steps to 191 ms at 5, 132 ms at 3, and 78 ms at 1. Rendered camera capture itself took about 303–309 ms, so median image-to-command latency remained 386 ms even at one flow step. In the 12 paired rollouts per setting, 10 steps succeeded 3 times; 5, 3, and 1 step succeeded zero times. These small-sample results show a speed/behavior tradeoff, not a reliable faster policy.
+
+Regenerate the local analysis after downloading results with `python scripts/summarize_inference_lab.py runs/inference-lab/inference-results`.
+
 ## Submit and retrieve
 
 From the repository root in PowerShell, with Kaggle credentials already configured:
