@@ -30,7 +30,8 @@ def load_policy(artifact_dir):
     provenance = json.loads((artifact_dir / "provenance.json").read_text(encoding="utf-8"))
     model_id, revision = provenance["smolvla_id"], provenance["smolvla_revision"]
     base = snapshot_download(model_id, revision=revision, allow_patterns=["*.json", "*.safetensors"])
-    config = PreTrainedConfig.from_pretrained(artifact_dir / "policy_config")
+    config_dir = artifact_dir / "policy_config" if (artifact_dir / "policy_config").is_dir() else artifact_dir
+    config = PreTrainedConfig.from_pretrained(config_dir)
     if not isinstance(config, SmolVLAConfig):
         raise TypeError(f"Expected SmolVLA config, received {type(config).__name__}")
     config.device = "cuda"
